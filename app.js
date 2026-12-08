@@ -536,3 +536,20 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     notify('オフライン用データを準備できませんでした。');
   });
 }
+
+
+// Keep the same timer elements active while changing only the layout.
+const enlargeButton = button('拡大表示', () => {
+  const expanded = document.body.classList.toggle('timer-expanded');
+  enlargeButton.textContent = expanded ? '元の表示' : '拡大表示';
+  enlargeButton.setAttribute('aria-pressed', String(expanded));
+  window.scrollTo(0, 0);
+});
+enlargeButton.id = 'enlarge';
+enlargeButton.setAttribute('aria-pressed', 'false');
+document.querySelector('header').append(enlargeButton);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.body.classList.contains('timer-expanded')) {
+    enlargeButton.click();
+  }
+});
