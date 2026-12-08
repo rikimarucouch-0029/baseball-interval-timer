@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js" defer></script>
+<title>野球インターバルタイマー</title>
+</head>
+<body>
+<header><h1>野球インターバルタイマー</h1><button id="sound" type="button" aria-pressed="true">音 ON</button></header>
+<main>
+<section class="timer" aria-label="タイマー">
+<div class="board" id="board" data-phase="ready">
+<div id="phase" role="status">開始待ち</div>
+<div id="clock" role="timer" aria-label="残り時間">00:10</div>
+<div class="boardfoot"><span id="runName">クイック設定</span><span id="set">セット 1 / 5</span></div>
+</div>
+<div class="controls"><button id="start" class="primary">開始</button><button id="skip" disabled>スキップ</button><button id="reset" disabled>リセット</button></div>
+<p id="status" class="status" role="status"></p>
+</section>
+<section class="panel" aria-label="設定と保存">
+<nav aria-label="設定"><button data-tab="quick" aria-pressed="true">設定</button><button data-tab="menus" aria-pressed="false">メニュー</button><button data-tab="programs" aria-pressed="false">プログラム</button></nav>
+<div id="quick">
+<h2>クイック設定</h2>
+<form id="quickForm">
+<div class="fields">
+<label>トレーニング（秒）<input id="work" type="number" min="1" max="359999" step="1" inputmode="numeric" required value="30"></label>
+<label>レスト（秒）<input id="rest" type="number" min="0" max="359999" step="1" inputmode="numeric" required value="15"></label>
+<label>セット数<input id="sets" type="number" min="1" max="9999" step="1" inputmode="numeric" required value="5"></label>
+</div>
+<p class="muted">準備 10秒固定 · 最終セット後はレストなし</p>
+<button id="saveQuick" type="button">メニューに保存</button>
+</form>
+</div>
+<div id="menus" hidden><div class="sectionhead"><h2>保存済みメニュー</h2><button id="newMenu">＋ 新規</button></div><label class="check"><input type="checkbox" id="favorites"> お気に入りのみ</label><div id="menuList"></div></div>
+<div id="programs" hidden><div class="sectionhead"><h2>練習プログラム</h2><button id="newProgram">＋ 新規</button></div><div id="programList"></div></div>
+<details><summary>バックアップ・復元</summary><div class="backup"><button id="export">JSONを書き出す</button><button id="import">JSONから復元</button><input id="file" type="file" accept=".json,application/json" hidden></div></details>
+</section>
+</main>
+<dialog id="editor"><form id="editForm"><h2 id="editTitle"></h2><label>名前<input id="editName" maxlength="100" required></label><div id="editContent"></div><p id="editError" class="status" role="alert"></p><div class="dialogActions"><button type="button" id="cancel">キャンセル</button><button class="primary">保存</button></div></form></dialog>
+</body>
+</html>
