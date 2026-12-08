@@ -1,5 +1,5 @@
-const cacheName = 'baseball-interval-v3';
-const assets = ['./index.html', './style.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const cacheName = 'baseball-interval-v4';
+const assets = ['./index.html', './style.css', './app.js', './manifest.webmanifest', './timer-icon-180.png', './timer-icon-192.png', './timer-icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
 });
