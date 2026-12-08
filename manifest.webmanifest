@@ -1,6 +1,24 @@
 {
- "id":"./", "name":"野球インターバルタイマー", "short_name":"野球タイマー",
- "lang":"ja", "start_url":"./", "scope":"./", "display":"standalone",
- "background_color":"#090b0b", "theme_color":"#090b0b",
- "icons":[{"src":"./icon-192.png","sizes":"192x192","type":"image/png"},{"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+  "id": "./",
+  "name": "野球インターバルタイマー",
+  "short_name": "野球タイマー",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b0b",
+  "theme_color": "#090b0b",
+  "icons": [
+    {
+      "src": "./timer-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./timer-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
