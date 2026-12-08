@@ -152,24 +152,38 @@ function unlockAudio() {
 function sound(kind, delay = 0) {
   if (!data.sound || audioContext?.state !== 'running') return;
   const patterns = {
-    countdown: [[820, .11]],
-    work: [[1200, .32]],
-    rest: [[590, .15], [440, .24]],
-    done: [[520, .16], [780, .16], [1040, .38]]
+    countdown: [.1],
+    work: [.55],
+    rest: [.23, .23],
+    done: [1.5]
   };
   let time = audioContext.currentTime + delay;
-  for (const [frequency, duration] of patterns[kind] || []) {
-    const osc = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(.44, time + .012);
-    gain.gain.exponentialRampToValueAtTime(.001, time + duration);
-    osc.connect(gain).connect(audioContext.destination);
-    osc.start(time);
-    osc.stop(time + duration);
-    time += duration + .045;
+  for (const duration of patterns[kind] || []) {
+    const envelope = audioContext.createGain();
+    const peak = kind === 'countdown' ? .55 : .9;
+    envelope.gain.setValueAtTime(0, time);
+    envelope.gain.linearRampToValueAtTime(peak, time + .008);
+    envelope.gain.setValueAtTime(peak, time + duration - .025);
+    envelope.gain.linearRampToValueAtTime(0, time + duration);
+    envelope.connect(audioContext.destination);
+
+    // Two close square-wave tones create the rough arena horn timbre.
+    const frequencies = kind === 'countdown' ? [880] : [180, 225];
+    for (const frequency of frequencies) {
+      const oscillator = audioContext.createOscillator();
+      const level = audioContext.createGain();
+      oscillator.type = 'square';
+      oscillator.frequency.value = frequency;
+      level.gain.value = 1 / frequencies.length;
+      oscillator.connect(level).connect(envelope);
+      oscillator.start(time);
+      oscillator.stop(time + duration);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        level.disconnect();
+      };
+    }
+    time += duration + .14;
   }
 }
 
