@@ -102,6 +102,40 @@ let pendingLock = false;
 let audioContext = null;
 const active = () => phase !== 'ready' && phase !== 'done';
 const now = () => performance.now();
+const hasSpeech = () => 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+const voiceEnabled = () => hasSpeech() && data.sound && data.voice !== false;
+
+function stopVoice() {
+  if (hasSpeech()) window.speechSynthesis.cancel();
+}
+
+function speak(text) {
+  if (!voiceEnabled() || document.hidden) return;
+  stopVoice();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'ja-JP';
+  utterance.rate = 1.18;
+  utterance.pitch = .8;
+  utterance.volume = 1;
+  const voices = window.speechSynthesis.getVoices().filter(voice => voice.lang.startsWith('ja'));
+  utterance.voice = voices.find(voice => voice.localService) || voices[0] || null;
+  window.speechSynthesis.speak(utterance);
+}
+
+function announcePhase() {
+  if (phase === 'done') speak('よくやった！お疲れさま！');
+  else if (remaining > 5000) {
+    if (phase === 'work') speak(setNumber === queue[menuIndex].sets ? 'ラスト！全力でいこう！' : 'さあ、いくぞ！');
+    else if (phase === 'rest') speak('よし、休め！');
+  }
+}
+
+function countdown(second, switched = false) {
+  if (second >= 1 && second <= 5 && voiceEnabled()) speak(String(second));
+  else if (second >= 1 && second <= 3) sound('countdown', switched ? .45 : 0);
+  else if (second === 10 && phase === 'work') speak('あと10秒！出し切れ！');
+}
+
 
 function unlockAudio() {
   if (!data.sound) return;
@@ -197,7 +231,7 @@ function enter(next, seconds, base) {
   phase = next;
   remaining = seconds * 1000;
   deadline = base + remaining;
-  lastSecond = seconds > 3 ? seconds : null;
+  lastSecond = seconds > 5 ? seconds : null;
 }
 
 function advance(base) {
@@ -232,10 +266,13 @@ function tick() {
     switched = true;
   }
   remaining = Math.max(0, deadline - time);
-  if (switched) sound(phase);
+  if (switched) {
+    sound(phase);
+    announcePhase();
+  }
   const second = Math.ceil(remaining / 1000);
   if (second !== lastSecond) {
-    if (second >= 1 && second <= 3) sound('countdown', switched ? .45 : 0);
+    countdown(second, switched);
     lastSecond = second;
     renderTimer();
   } else if (switched) renderTimer();
@@ -254,6 +291,7 @@ function start(menus, name) {
   setNumber = 1;
   paused = false;
   enter('prep', 10, now());
+  speak('よーし、構えろ！');
   renderTimer();
   syncWakeLock();
   $('board').scrollIntoView({block: 'nearest'});
@@ -282,6 +320,7 @@ $('start').onclick = () => {
     tick();
     if (!active()) return;
     paused = true;
+    stopVoice();
   }
   renderTimer();
   syncWakeLock();
@@ -293,18 +332,21 @@ $('quickForm').onsubmit = event => {
 $('skip').onclick = () => {
   if (!active() || phase === 'prep') return;
   unlockAudio();
+  stopVoice();
   advance(now());
   if (paused) renderTimer();
   else {
     sound(phase);
-    if (remaining > 0 && remaining <= 3000) {
+    announcePhase();
+    if (remaining > 0 && remaining <= 5000) {
       lastSecond = Math.ceil(remaining / 1000);
-      sound('countdown', .45);
+      countdown(lastSecond, true);
     }
     renderTimer();
   }
 };
 $('reset').onclick = () => {
+  stopVoice();
   phase = 'ready';
   queue = [];
   runTitle = '';
@@ -320,6 +362,7 @@ $('sound').onclick = () => {
     $('sound').textContent = data.sound ? '音 ON' : '音 OFF';
     $('sound').setAttribute('aria-pressed', String(data.sound));
     unlockAudio();
+    if (!data.sound) stopVoice();
   }
 };
 for (const key of Object.keys(bounds)) $(key).addEventListener('change', () => {
@@ -328,6 +371,7 @@ for (const key of Object.keys(bounds)) $(key).addEventListener('change', () => {
   if (phase === 'ready') renderTimer();
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopVoice();
   tick();
   syncWakeLock();
 });
@@ -553,3 +597,22 @@ document.addEventListener('keydown', event => {
     enlargeButton.click();
   }
 });
+
+function renderVoiceButton() {
+  const enabled = data.voice !== false;
+  voiceButton.textContent = enabled ? '掛け声 ON' : '掛け声 OFF';
+  voiceButton.setAttribute('aria-pressed', String(enabled));
+}
+const voiceButton = button('掛け声 ON', () => {
+  if (commit({...data, voice: data.voice === false})) {
+    renderVoiceButton();
+    stopVoice();
+    speak('よーし、いくぞ！');
+  }
+});
+voiceButton.id = 'voice';
+voiceButton.disabled = !hasSpeech();
+if (!hasSpeech()) voiceButton.textContent = '音声非対応';
+else renderVoiceButton();
+document.querySelector('header').append(voiceButton);
+
