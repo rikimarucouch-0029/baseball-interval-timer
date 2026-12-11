@@ -142,11 +142,12 @@ function clockTick() {
   oscillator.frequency.setValueAtTime(2600, time);
   oscillator.frequency.exponentialRampToValueAtTime(1300, time + .025);
   envelope.gain.setValueAtTime(.0001, time);
-  envelope.gain.exponentialRampToValueAtTime(.28, time + .002);
-  envelope.gain.exponentialRampToValueAtTime(.0001, time + .035);
+  envelope.gain.exponentialRampToValueAtTime(.9, time + .002);
+  envelope.gain.setValueAtTime(.9, time + .03);
+  envelope.gain.exponentialRampToValueAtTime(.0001, time + .065);
   oscillator.connect(envelope).connect(audioContext.destination);
   oscillator.start(time);
-  oscillator.stop(time + .04);
+  oscillator.stop(time + .07);
   oscillator.onended = () => {
     oscillator.disconnect();
     envelope.disconnect();
