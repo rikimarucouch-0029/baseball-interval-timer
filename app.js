@@ -50,6 +50,7 @@ function commit(next) {
     return false;
   }
   data = next;
+  updateAudioRecovery();
   notify('');
   return true;
 }
@@ -163,16 +164,50 @@ function countdown(second, switched = false) {
 }
 
 
+function updateAudioRecovery() {
+  const control = $('restoreAudio');
+  if (!control) return;
+  control.disabled = !data.sound;
+  const interrupted = audioContext && audioContext.state !== 'running';
+  control.textContent = interrupted ? '音を復帰（タップ）' : '音の確認';
+}
+
 function unlockAudio() {
-  if (!data.sound) return;
+  if (!data.sound || document.hidden) return Promise.resolve(false);
   try {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
-    audioContext ??= new Context();
-    if (audioContext.state !== 'running') audioContext.resume().catch(() => {});
+    if (!Context) return Promise.resolve(false);
+    if (!audioContext || audioContext.state === 'closed') {
+      audioContext = new Context();
+      audioContext.onstatechange = updateAudioRecovery;
+    }
+    if (hasSpeech() && window.speechSynthesis.paused) window.speechSynthesis.resume();
+    const context = audioContext;
+    // Invoke resume synchronously so a tap's user activation is preserved.
+    const resumed = context.state === 'running' ? Promise.resolve() : context.resume();
+    updateAudioRecovery();
+    return resumed.then(() => {
+      updateAudioRecovery();
+      return context === audioContext && context.state === 'running';
+    }).catch(() => {
+      updateAudioRecovery();
+      return false;
+    });
   } catch {
-    notify('このブラウザではブザーを再生できません。');
+    updateAudioRecovery();
+    notify('音を再生できません。「音の確認」から再試行してください。');
+    return Promise.resolve(false);
   }
+}
+
+function recoverAfterSleep() {
+  if (document.hidden) {
+    stopVoice();
+  } else if (audioContext) {
+    unlockAudio();
+  }
+  tick();
+  syncWakeLock();
 }
 
 function sound(kind, delay = 0) {
@@ -410,11 +445,15 @@ for (const key of Object.keys(bounds)) $(key).addEventListener('change', () => {
   if (validTiming(quick)) commit({...data, quick});
   if (phase === 'ready') renderTimer();
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopVoice();
-  tick();
-  syncWakeLock();
-});
+document.addEventListener('visibilitychange', recoverAfterSleep);
+window.addEventListener('pageshow', recoverAfterSleep);
+window.addEventListener('focus', recoverAfterSleep);
+function recoverAudioOnGesture() {
+  if (audioContext && (audioContext.state !== 'running' ||
+      (hasSpeech() && window.speechSynthesis.paused))) unlockAudio();
+}
+document.addEventListener('pointerdown', recoverAudioOnGesture, {capture: true, passive: true});
+document.addEventListener('keydown', recoverAudioOnGesture, {capture: true});
 setInterval(tick, 40);
 
 function updateList(key, list) {
@@ -670,3 +709,19 @@ tickingButton.id = 'ticking';
 tickingButton.textContent = data.ticking === false ? '動作音 OFF' : '動作音 ON';
 tickingButton.setAttribute('aria-pressed', String(data.ticking !== false));
 document.querySelector('header').append(tickingButton);
+
+const restoreAudioButton = button('音の確認', () => {
+  // Rebuild even a running-but-silent output route after an iOS interruption.
+  if (audioContext) {
+    audioContext.onstatechange = null;
+    audioContext.close().catch(() => {});
+    audioContext = null;
+  }
+  unlockAudio().then(ready => {
+    if (ready && data.sound && !document.hidden) sound('work');
+  });
+  syncWakeLock();
+});
+restoreAudioButton.id = 'restoreAudio';
+document.querySelector('header').append(restoreAudioButton);
+updateAudioRecovery();
