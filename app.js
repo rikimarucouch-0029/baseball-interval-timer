@@ -73,6 +73,8 @@ function fillQuick() {
   for (const key of Object.keys(bounds)) $(key).value = data.quick[key];
   $('sound').textContent = data.sound ? '音 ON' : '音 OFF';
   $('sound').setAttribute('aria-pressed', String(data.sound));
+  $('ticking')?.setAttribute('aria-pressed', String(data.ticking !== false));
+  if ($('ticking')) $('ticking').textContent = data.ticking === false ? '動作音 OFF' : '動作音 ON';
 }
 
 function readQuick() {
@@ -130,7 +132,30 @@ function announcePhase() {
   }
 }
 
+function clockTick() {
+  if (!data.sound || data.ticking === false || document.hidden ||
+      audioContext?.state !== 'running') return;
+  const time = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(2600, time);
+  oscillator.frequency.exponentialRampToValueAtTime(1300, time + .025);
+  envelope.gain.setValueAtTime(.0001, time);
+  envelope.gain.exponentialRampToValueAtTime(.28, time + .002);
+  envelope.gain.exponentialRampToValueAtTime(.0001, time + .035);
+  oscillator.connect(envelope).connect(audioContext.destination);
+  oscillator.start(time);
+  oscillator.stop(time + .04);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    envelope.disconnect();
+  };
+}
+
 function countdown(second, switched = false) {
+  const spokenCount = second <= 5 && voiceEnabled();
+  if (!switched && second > 3 && !spokenCount) clockTick();
   if (second >= 1 && second <= 5 && voiceEnabled()) speak(String(second));
   else if (second >= 1 && second <= 3) sound('countdown', switched ? .45 : 0);
   else if (second === 10 && phase === 'work') speak('あと10秒！出し切れ！');
@@ -630,3 +655,17 @@ if (!hasSpeech()) voiceButton.textContent = '音声非対応';
 else renderVoiceButton();
 document.querySelector('header').append(voiceButton);
 
+
+const tickingButton = button('動作音 ON', () => {
+  if (commit({...data, ticking: data.ticking === false})) {
+    const enabled = data.ticking !== false;
+    tickingButton.textContent = enabled ? '動作音 ON' : '動作音 OFF';
+    tickingButton.setAttribute('aria-pressed', String(enabled));
+    unlockAudio();
+    if (enabled) clockTick();
+  }
+});
+tickingButton.id = 'ticking';
+tickingButton.textContent = data.ticking === false ? '動作音 OFF' : '動作音 ON';
+tickingButton.setAttribute('aria-pressed', String(data.ticking !== false));
+document.querySelector('header').append(tickingButton);
